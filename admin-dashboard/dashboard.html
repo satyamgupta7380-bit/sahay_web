@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Saarthi ICCC Control Room Dashboard - Real-time emergency response monitoring and coordination platform.">
+  <title>Saarthi — Emergency Platform Dashboard</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS for Maps -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  
+  <!-- Dashboard Styles -->
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <!-- Global Instant Tab Router Script -->
+  <script>
+    window.switchTab = function(tabId) {
+      if (!tabId) return;
+      var cleanTab = tabId.replace('#', '');
+      if (cleanTab === 'live-map') cleanTab = 'incidents';
+
+      // Hide all view sections
+      var views = document.querySelectorAll('.tab-view');
+      views.forEach(function(view) {
+        view.classList.remove('active');
+        view.style.display = 'none';
+      });
+
+      // Show selected target section
+      var targetView = document.getElementById('view-' + cleanTab);
+      if (targetView) {
+        targetView.classList.add('active');
+        targetView.style.display = 'flex';
+      }
+
+      // Update Navigation active highlight
+      var navItems = document.querySelectorAll('.sidebar-nav .nav-item');
+      navItems.forEach(function(item) {
+        var tabAttr = item.getAttribute('data-tab') || (item.getAttribute('href') ? item.getAttribute('href').replace('#', '') : '');
+        if (tabAttr === cleanTab) {
+          item.classList.add('active');
+        } else {
+          item.classList.remove('active');
+        }
+      });
+
+      // Update Header Title & Subtitle
+      var headerTitle = document.getElementById('page-header-title');
+      var headerSubtitle = document.getElementById('page-header-subtitle');
+      var headersMap = {
+        'overview': { title: 'Emergency Response Overview', subtitle: 'Real-time roadside incidents and emergency service coordination across NH-47 region' },
+        'incidents': { title: 'Incidents & Emergency Registry', subtitle: 'Comprehensive list of all active and past emergency requests' },
+        'cctv': { title: 'CCTV Accident Detection', subtitle: 'Real-time roadside incidents and emergency service coordination' },
+        'notifications': { title: 'Incoming Emergency Dispatch Center', subtitle: 'Approve, assign ambulances, and coordinate incoming emergency requests' },
+        'analytics': { title: 'Emergency Response Analytics', subtitle: 'Performance metrics and emergency incident response benchmarks' }
+      };
+
+      if (headersMap[cleanTab] && headerTitle && headerSubtitle) {
+        headerTitle.textContent = headersMap[cleanTab].title;
+        headerSubtitle.textContent = headersMap[cleanTab].subtitle;
+      }
+    };
+  </script>
+</head>
+<body class="dashboard-body">
+
+  <div class="dashboard-container" id="dashboard-container">
+    
+    <!-- ==================== LEFT SIDEBAR ==================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <svg viewBox="0 0 120 140" fill="none" class="sidebar-shield-icon">
+            <path d="M60 5 L110 30 L110 75 C110 105 85 130 60 138 C35 130 10 105 10 75 L10 30 Z" stroke="#ef4444" stroke-width="4" fill="rgba(239,68,68,0.15)"/>
+            <rect x="43" y="65" width="34" height="28" rx="4" fill="#ef4444"/>
+            <path d="M48 65 L48 52 C48 42 52 38 60 38 C68 38 72 42 72 52 L72 65" stroke="#ef4444" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <circle cx="60" cy="77" r="4" fill="white"/>
+          </svg>
+        </div>
+        <div class="sidebar-brand-text">
+          <h1 class="sidebar-title">SAARTHI</h1>
+          <span class="sidebar-subtitle">EMERGENCY PLATFORM</span>
+        </div>
+      </div>
+
+      <!-- Navigation Links (With Inline Onclick Handlers) -->
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <a href="#overview" class="nav-item active" id="nav-overview" data-tab="overview" onclick="switchTab('overview'); return false;">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span>Overview</span>
+        </a>
+
+        <a href="#incidents" class="nav-item" id="nav-incidents" data-tab="incidents" onclick="switchTab('incidents'); return false;">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 1 1.71 3h16.94a2 2 0 0 1 1.71-3L13.71 3.86a2 2 0 0 1-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span>Incidents</span>
+        </a>
+
+        <a href="cctv-monitor.html" class="nav-item" id="nav-cctv">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span>CCTV Detection</span>
+        </a>
+
+        <a href="#notifications" class="nav-item" id="nav-notifications" data-tab="notifications" onclick="switchTab('notifications'); return false;">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span>Notifications</span>
+          <span class="nav-badge" id="nav-notif-count">4</span>
+        </a>
+
+        <a href="#analytics" class="nav-item" id="nav-analytics" data-tab="analytics" onclick="switchTab('analytics'); return false;">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          <span>Analytics</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar Bottom Profile -->
+      <div class="sidebar-footer">
+        <div class="user-profile-card">
+          <div class="profile-avatar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+          </div>
+          <div class="profile-info">
+            <div class="profile-name-row">
+              <span class="profile-name" id="user-role-display">ICCC Operator</span>
+              <span class="status-dot-green" title="Online"></span>
+            </div>
+            <span class="profile-dept">ICCC Control Room</span>
+          </div>
+        </div>
+        <button id="signout-btn" class="signout-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="main-content" id="main-content">
+      
+      <!-- Top Header Bar -->
+      <header class="top-header" id="top-header">
+        <div class="header-title-group">
+          <h1 class="header-title" id="page-header-title">Emergency Response Overview</h1>
+          <p class="header-subtitle" id="page-header-subtitle">Real-time roadside incidents and emergency service coordination across NH-47 region</p>
+        </div>
+
+        <div class="header-actions">
+          <!-- Region Location Pill -->
+          <div class="header-pill pill-location">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span>NH-47, Betul Region</span>
+          </div>
+
+          <!-- Connection Status -->
+          <div class="connection-status badge-connected">
+            <span class="status-dot"></span>
+            <span>Connected</span>
+          </div>
+
+          <!-- Critical Alert Badge -->
+          <div class="badge-critical-alert" id="critical-alert-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 1 1.71 3h16.94a2 2 0 0 1 1.71-3L13.71 3.86a2 2 0 0 1-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <span id="critical-count-text">3 Critical</span>
+          </div>
+
+          <!-- Notification Bell -->
+          <button class="header-icon-btn" id="notif-btn" title="Notifications" onclick="switchTab('notifications'); return false;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="notif-badge">4</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dashboard Dynamic Views Wrapper -->
+      <div class="dashboard-body-content">
+        
+        <!-- ==================== VIEW 1: OVERVIEW (IMAGE 1) ==================== -->
+        <section class="tab-view active" id="view-overview">
+          
+          <!-- TOP 6 METRICS CARDS (MATCHING IMAGE 1) -->
+          <div class="metrics-grid metrics-grid-6" aria-label="Incident Summary Metrics">
+            
+            <!-- 1. Active Incidents -->
+            <div class="metric-card card-red">
+              <div class="metric-header">
+                <div class="metric-icon icon-red">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 1 1.71 3h16.94a2 2 0 0 1 1.71-3L13.71 3.86a2 2 0 0 1-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="metric-value-row">
+                <span class="metric-number" id="metric-active-count">12</span>
+              </div>
+              <div class="metric-label">Active Incidents</div>
+            </div>
+
+            <!-- 2. Critical Incidents -->
+            <div class="metric-card card-pulse-red">
+              <div class="metric-header">
+                <div class="metric-icon icon-pulse-red">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="metric-value-row">
+                <span class="metric-number" id="metric-critical-count">3</span>
+              </div>
+              <div class="metric-label">Critical Incidents</div>
+            </div>
+
+            <!-- 3. Ambulances Available -->
+            <div class="metric-card card-green">
+              <div class="metric-header">
+                <div class="metric-icon icon-green">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="1" y="3" width="15" height="13" rx="2"/>
+                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+                    <circle cx="5.5" cy="18.5" r="2.5"/>
+                    <circle cx="18.5" cy="18.5" r="2.5"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="metric-value-row">
+                <span class="metric-number" id="metric-ambulances-count">18</span>
+              </div>
+              <div class="metric-label">Ambulances Available</div>
+            </div>
+
+            <!-- 4. Hospitals Available -->
+            <div class="metric-card card-purple">
+              <div class="metric-header">
+                <div class="metric-icon icon-purple">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="4" y="6" width="16" height="16" rx="2"/>
+                    <line x1="12" y1="10" x2="12" y2="18"/>
+                    <line x1="8" y1="14" x2="16" y2="14"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="metric-value-row">
+                <span class="metric-number">24</span>
+              </div>
+              <div class="metric-label">Hospitals Available</div>
+            </div>
+
+            <!-- 5. Towing Active -->
+            <div class="metric-card card-orange">
+              <div class="metric-header">
+                <div class="metric-icon icon-orange">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="10" width="12" height="8" rx="2"/>
+                    <polygon points="14 12 18 12 21 15 21 18 14 18 14 12"/>
+                    <circle cx="6" cy="18" r="2"/>
+                    <circle cx="17" cy="18" r="2"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="metric-value-row">
+                <span class="metric-number">16</span>
+              </div>
+              <div class="metric-label">Towing Active</div>
+            </div>
+
+            <!-- 6. CCTV Online -->
+            <div class="metric-card card-blue">
+              <div class="metric-header">
+                <div class="metric-icon icon-blue">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                    <circle cx="12" cy="13" r="4"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="metric-value-row">
+                <span class="metric-number">148</span>
+              </div>
+              <div class="metric-label">CCTV Online</div>
+            </div>
+
+          </div>
+
+          <!-- MIDDLE GRID: MAP & INCIDENTS FEED -->
+          <div class="middle-grid">
+            
+            <!-- Live Map Panel -->
+            <div class="panel-card map-panel">
+              <div class="panel-header">
+                <h2 class="panel-title">Live Incident Map</h2>
+                <span class="badge-live-dot">• Live</span>
+              </div>
+              <div id="map" class="map-container"></div>
+              <div class="map-legend">
+                <div class="legend-item"><span class="dot dot-critical"></span> Critical</div>
+                <div class="legend-item"><span class="dot dot-high"></span> High</div>
+                <div class="legend-item"><span class="dot dot-medium"></span> Medium</div>
+                <div class="legend-item"><span class="dot dot-low"></span> Low</div>
+                <div class="legend-item"><span class="dot dot-ambulance"></span> Ambulance</div>
+              </div>
+            </div>
+
+            <!-- Active Incidents Feed -->
+            <div class="panel-card incidents-panel">
+              <div class="panel-header">
+                <h2 class="panel-title">Active Incidents</h2>
+                <a href="#incidents" class="panel-header-link" id="create-incident-header-btn" onclick="switchTab('incidents'); return false;">View all</a>
+              </div>
+              <div class="incidents-list" id="incidents-list">
+                <!-- Dynamically populated via JS -->
+              </div>
+            </div>
+
+          </div>
+
+        </section>
+
+
+        <!-- ==================== VIEW 2: INCIDENTS (ALL ACTIVE & PAST INCIDENTS) ==================== -->
+        <section class="tab-view" id="view-incidents">
+          <div class="panel-card incidents-full-wrapper">
+            
+            <div class="incidents-filter-bar">
+              <div class="incidents-filter-pills">
+                <button class="inc-filter-btn active" data-inc-filter="all">All Incidents</button>
+                <button class="inc-filter-btn" data-inc-filter="active">Active Only</button>
+                <button class="inc-filter-btn" data-inc-filter="completed">Completed / Resolved</button>
+                <button class="inc-filter-btn" data-inc-filter="ambulance">Ambulance Requests</button>
+                <button class="inc-filter-btn" data-inc-filter="towing">Towing Requests</button>
+              </div>
+              <div class="incidents-search-box">
+                <input type="text" id="inc-search-input" placeholder="Search by ID, caller, location..." class="inc-search-field">
+              </div>
+            </div>
+
+            <!-- ALL INCIDENTS FEED LIST -->
+            <div class="incidents-table-feed" id="incidents-table-feed">
+              <!-- Dynamically populated via JS -->
+            </div>
+
+          </div>
+        </section>
+
+
+        <!-- ==================== VIEW 3: CCTV ACCIDENT DETECTION (IMAGE 2) ==================== -->
+        <section class="tab-view" id="view-cctv">
+          
+          <!-- STEPPER PROGRESS BAR (MATCHING IMAGE 2) -->
+          <div class="cctv-stepper-bar">
+            <div class="step-item step-completed">
+              <span class="step-num">1</span>
+              <span class="step-label">CCTV STREAM</span>
+            </div>
+            <div class="step-divider"></div>
+            <div class="step-item step-completed">
+              <span class="step-num">2</span>
+              <span class="step-label">FRAME SAMPLING</span>
+            </div>
+            <div class="step-divider"></div>
+            <div class="step-item step-completed">
+              <span class="step-num">3</span>
+              <span class="step-label">AI DETECTION</span>
+            </div>
+            <div class="step-divider"></div>
+            <div class="step-item step-completed">
+              <span class="step-num">4</span>
+              <span class="step-label">CONFIDENCE SCORE</span>
+            </div>
+            <div class="step-divider"></div>
+            <div class="step-item step-active">
+              <span class="step-num">5</span>
+              <span class="step-label">VERIFICATION</span>
+            </div>
+            <div class="step-divider"></div>
+            <div class="step-item">
+              <span class="step-num">6</span>
+              <span class="step-label">CREATE INCIDENT</span>
+            </div>
+            <div class="step-divider"></div>
+            <div class="step-item">
+              <span class="step-num">7</span>
+              <span class="step-label">DISPATCH</span>
+            </div>
+          </div>
+
+          <!-- CAMERA METADATA BAR -->
+          <div class="camera-info-bar">
+            <div class="cam-info-left">
+              <span class="info-tag">Camera ID: <strong>CAM-042</strong></span>
+              <span class="info-tag">Location: <strong>NH-47, KM 148, Betul</strong></span>
+              <span class="info-tag">Mode: <strong class="badge-mode-live">LIVE</strong></span>
+              <span class="info-tag">Threshold: <strong>85%</strong></span>
+            </div>
+            <div class="cam-info-actions">
+              <button class="cam-btn btn-pause" id="btn-pause-stream">⏸ Pause</button>
+              <button class="cam-btn btn-reset" id="btn-reset-stream">🔄 Reset</button>
+            </div>
+          </div>
+
+          <!-- CCTV VIDEO FEED + AI DETECTION PANEL -->
+          <div class="cctv-detection-grid">
+            
+            <!-- VIDEO CANVAS & BOUNDING BOXES -->
+            <div class="video-feed-card">
+              <div class="video-header">
+                <span class="video-title">🎥 CCTV Feed — CAM-042</span>
+                <span class="badge-live-tag">• LIVE</span>
+              </div>
+              
+              <div class="video-screen-canvas" id="video-canvas">
+                <div class="cam-watermark">
+                  REC • 7:30:37 PM<br/>
+                  NH-47 KM 148 | CAM-042<br/>
+                  1920x1080 | 10 FPS
+                </div>
+
+                <!-- Simulated AI Bounding Boxes -->
+                <div class="bounding-box box-vehicle-red">
+                  <span class="box-label label-red">VEHICLE 0.94</span>
+                </div>
+                <div class="bounding-box box-vehicle-orange">
+                  <span class="box-label label-orange">VEHICLE 0.87</span>
+                </div>
+                <div class="collision-zone-box">
+                  <span class="collision-label">COLLISION ZONE</span>
+                </div>
+
+                <!-- Red Alert Banner at bottom of screen -->
+                <div class="canvas-alert-banner">
+                  <span class="alert-icon">⚠️</span>
+                  <span>Possible Accident Detected — Operator Verification Required</span>
+                </div>
+              </div>
+
+              <!-- FRAME ANALYSIS BAR (THUMBNAILS F-01 TO F-06) -->
+              <div class="frame-analysis-container">
+                <div class="frame-analysis-title">Frame Analysis</div>
+                <div class="frames-row">
+                  <div class="frame-thumb">
+                    <span class="frame-id">F-01</span>
+                    <span class="frame-time">17:42:00</span>
+                  </div>
+                  <div class="frame-thumb">
+                    <span class="frame-id">F-02</span>
+                    <span class="frame-time">17:42:06</span>
+                  </div>
+                  <div class="frame-thumb">
+                    <span class="frame-id">F-03</span>
+                    <span class="frame-time">17:42:12</span>
+                  </div>
+                  <div class="frame-thumb frame-alert-highlight">
+                    <span class="frame-id">⚠️ F-04</span>
+                    <span class="frame-time">17:42:18</span>
+                  </div>
+                  <div class="frame-thumb frame-alert-active">
+                    <span class="frame-id">⚠️ F-05</span>
+                    <span class="frame-time">17:42:24</span>
+                  </div>
+                  <div class="frame-thumb">
+                    <span class="frame-id">F-06</span>
+                    <span class="frame-time">17:42:30</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- AI DETECTION DETAILS SIDEBAR -->
+            <div class="ai-detection-panel">
+              <div class="panel-header">
+                <h3 class="panel-title">AI Detection</h3>
+              </div>
+
+              <div class="ai-metrics-list">
+                <div class="ai-status-row">
+                  <span class="status-dot-green"></span>
+                  <span class="ai-status-text">MONITORING</span>
+                </div>
+
+                <div class="metric-block">
+                  <label>DETECTION CONFIDENCE</label>
+                  <span class="confidence-val">92%</span>
+                </div>
+
+                <div class="metric-block">
+                  <label>DETECTED OBJECT</label>
+                  <span class="detected-obj-name">Vehicle Collision</span>
+                </div>
+
+                <div class="metric-row-two">
+                  <div class="metric-sub">
+                    <label>FRAMES ANALYZED</label>
+                    <span class="metric-sub-val">184</span>
+                  </div>
+                  <div class="metric-sub">
+                    <label>FRAME RATE</label>
+                    <span class="metric-sub-val">10 FPS</span>
+                  </div>
+                </div>
+
+                <div class="metric-block">
+                  <label>INCIDENT PROBABILITY</label>
+                  <span class="prob-high">HIGH</span>
+                </div>
+
+                <!-- Confidence Bar -->
+                <div class="confidence-bar-wrapper">
+                  <div class="confidence-bar-header">
+                    <span>Confidence Score</span>
+                    <span>92%</span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill" style="width: 92%;"></div>
+                  </div>
+                </div>
+
+                <!-- Alert Warning Box -->
+                <div class="ai-warning-box">
+                  <strong class="warning-title">⚠️ Possible Accident Detected</strong>
+                  <p class="warning-desc">Frame F-04 shows probable vehicle collision. Operator verification required before incident creation.</p>
+                </div>
+
+                <!-- VERIFY INCIDENT BUTTON (TRIGGERS FIRESTORE INCIDENT CREATION) -->
+                <button class="btn-verify-incident" id="btn-verify-incident">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                  </svg>
+                  <span>Verify Incident</span>
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+
+        </section>
+
+
+        <!-- ==================== VIEW 4: NOTIFICATIONS & DISPATCH APPROVAL CENTER ==================== -->
+        <section class="tab-view" id="view-notifications">
+          <div class="panel-card notifications-wrapper-card">
+            
+            <div class="notifications-header-row">
+              <div class="notif-filters-group">
+                <button class="filter-pill active" data-filter="all">All Incoming</button>
+                <button class="filter-pill" data-filter="pending">Pending Approval</button>
+                <button class="filter-pill" data-filter="ambulance">Ambulance Requests</button>
+                <button class="filter-pill" data-filter="towing">Towing Requests</button>
+              </div>
+              <button class="btn-mark-read" id="btn-mark-all-read">✓ Mark all read</button>
+            </div>
+
+            <!-- INCOMING DISPATCH APPROVAL CARDS LIST -->
+            <div class="notifications-feed-list" id="notifications-feed-list">
+              <!-- Dynamically rendered via JS with Approve & Dispatch Controls -->
+            </div>
+
+          </div>
+        </section>
+
+
+        <!-- ==================== VIEW 5: ANALYTICS ==================== -->
+        <section class="tab-view" id="view-analytics">
+          <div class="analytics-grid">
+            <div class="panel-card">
+              <div class="panel-header">
+                <h3 class="panel-title">Response Time Performance</h3>
+              </div>
+              <div class="chart-placeholder">
+                <div class="bar-chart-sim">
+                  <div class="chart-column" style="height: 60%;"><span class="bar-val">28m</span><span class="bar-lbl">Mon</span></div>
+                  <div class="chart-column" style="height: 45%;"><span class="bar-val">22m</span><span class="bar-lbl">Tue</span></div>
+                  <div class="chart-column" style="height: 75%;"><span class="bar-val">31m</span><span class="bar-lbl">Wed</span></div>
+                  <div class="chart-column" style="height: 50%;"><span class="bar-val">24m</span><span class="bar-lbl">Thu</span></div>
+                  <div class="chart-column" style="height: 40%;"><span class="bar-val">19m</span><span class="bar-lbl">Fri</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-header">
+                <h3 class="panel-title">Incident Type Breakdown</h3>
+              </div>
+              <div class="donut-sim-wrapper">
+                <div class="donut-legend-row">
+                  <div>🚑 Medical (55%)</div>
+                  <div>🚜 Vehicle Breakdown (30%)</div>
+                  <div>🚓 Police PCR (15%)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+  </div>
+
+
+  <!-- ==================== INCIDENT ACTION MODAL ==================== -->
+  <div class="modal-overlay" id="incident-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title">Incident Details & Dispatch</h3>
+        <button class="modal-close-btn" id="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <!-- Injected via dashboard.js -->
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- Non-module standard JS -->
+  <script src="dashboard.js"></script>
+
+</body>
+</html>

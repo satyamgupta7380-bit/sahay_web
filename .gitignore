@@ -1,0 +1,19 @@
+# Local Python environments and generated runtime files
+.venv-cctv/
+**/__pycache__/
+*.py[cod]
+Sahay-main/Sahay-main/Model/cctv_events/
+
+# Secrets and local configuration
+.env
+.env.*
+!*.env.example
+*service-account*.json
+*firebase*credentials*.json
+
+# Tool/build outputs
+**/node_modules/
+**/.dart_tool/
+**/build/
+**/.firebase/
+*.log

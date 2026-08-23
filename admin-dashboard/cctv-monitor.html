@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saarthi — ICCC CCTV Monitoring</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body { background:#f4f7fb; color:#0f2857; font-family:Inter,Arial,sans-serif; }
+    .cctv-page { max-width:1100px; margin:0 auto; padding:38px 22px; }
+    .cctv-card { background:#fff; border:1px solid #d9e2f1; border-radius:14px; padding:24px; margin-top:20px; box-shadow:0 8px 24px rgba(15,40,87,.06); }
+    .cctv-controls { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:14px; align-items:end; }
+    .cctv-controls label { display:grid; gap:7px; font-size:.82rem; font-weight:700; }
+    .cctv-controls input { border:1px solid #cbd7e8; border-radius:8px; padding:11px; font:inherit; }
+    .cctv-log { height:380px; overflow:auto; background:#081426; color:#d6e4fa; border-radius:10px; padding:14px; font:13px/1.55 ui-monospace,Consolas,monospace; }
+    .cctv-log p { margin:0 0 7px; } .cctv-log .high { color:#ffcf70; } .cctv-log .confirmed { color:#77f5aa; font-weight:800; }
+    .cctv-alert { display:none; margin-top:18px; padding:18px; border-radius:10px; background:#fff0f0; border:1px solid #ef4444; color:#991b1b; font-weight:700; }
+    .cctv-alert.show { display:block; } .cctv-status { color:#506783; margin:8px 0 0; }
+    .video-stage { position:relative; max-width:848px; background:#081426; margin-top:14px; }
+    #cctv-preview { width:100%; display:block; max-height:460px; } #detection-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    @media(max-width:760px) { .cctv-controls { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <main class="cctv-page">
+    <a href="dashboard.html">← Back to dashboard</a>
+    <h1>ICCC / CCTV Monitoring</h1>
+    <p>Analyse a demo CCTV video at one frame per 0.5 seconds. An alert requires three consecutive accident scores of 70% or higher.</p>
+    <section class="cctv-card">
+      <div class="cctv-controls">
+        <label>Demo video file<input id="cctv-video" type="file" accept="video/mp4,video/avi,video/quicktime,video/x-matroska"></label>
+        <label>Camera ID<input id="camera-id" value="CAM-042" maxlength="40"></label>
+        <label>Camera location<input id="camera-location" value="21.8985,77.9030" aria-label="Camera latitude and longitude"></label>
+        <button class="btn-primary" id="start-analysis" type="button">Start Analysis</button>
+      </div>
+      <p class="cctv-status" id="cctv-status">Backend: http://localhost:5050. Select a local demo video to begin.</p>
+      <div class="cctv-alert" id="cctv-alert"></div>
+    </section>
+    <section class="cctv-card">
+      <h2>Detection overlay</h2>
+      <p class="cctv-status" id="overlay-status">No confirmed accident. High-confidence model boxes appear only at their sampled timestamps.</p>
+      <div class="video-stage" id="video-stage" hidden>
+        <video id="cctv-preview" controls muted></video>
+        <canvas id="detection-overlay"></canvas>
+      </div>
+    </section>
+    <section class="cctv-card">
+      <h2>Live sampled-frame log</h2>
+      <div class="cctv-log" id="cctv-log" aria-live="polite"><p>Waiting for analysis.</p></div>
+    </section>
+  </main>
+  <script src="cctv-monitor.js"></script>
+</body>
+</html>
